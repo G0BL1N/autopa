@@ -20,7 +20,8 @@ The bare section is enough — everything below is optional.
   a [`[load_cell_probe]`](https://www.klipper3d.org/Config_Reference.html#load_cell_probe),
   calibrated with `LOAD_CELL_CALIBRATE` so it streams force. (The analysis works
   from raw ADC counts and treats grams as approximate, but the cell still has to
-  be streaming.)
+  be streaming.) The cell can be wired or mounted either way round: autopa detects
+  from each run whether counts rise or fall during extrusion.
 - **numpy** in Klipper's Python venv. `install.sh` installs it for you; stock
   Klipper doesn't ship it. To do it by hand: `~/klippy-env/bin/pip install numpy`.
 
