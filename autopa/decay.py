@@ -215,10 +215,12 @@ class DecayMixin:
             # heavy work (fit + capture write) off the reactor (see
             # _run_off_reactor); the report below stays on the reactor thread.
             res, saved = self._run_off_reactor(self._decay_compute, arr, meta)
+            from . import polarity
+            direction = polarity.describe(*polarity.detect_direction(arr, meta))
             if res is None:
                 raise gcmd.error("autopa decay: insufficient/unfittable data "
-                                 "(errors=%s)" % (meta['errs'],))
-            self._report_decay(gcmd, meta, res, saved)
+                                 "(errors=%s); %s" % (meta['errs'], direction))
+            self._report_decay(gcmd, meta, res, saved, direction)
         finally:
             self._clear_busy()
 
@@ -277,11 +279,12 @@ class DecayMixin:
         # exp fit, slow-tail slack, group-spread repeatability, confidence.
         # Returns a result dict or None.
         import numpy as np
+        from . import polarity
         stops, off = meta['stops'], meta['off']
         if len(arr) < 20 or len(stops) < 4:
             return None
         t = arr[:, 0]
-        force = -(arr[:, 2] - arr[:, 3])
+        force = polarity.push_force(arr, meta)   # push -> larger; raw counts
         # per-pulse decay height -> reject blob-touches / dead pulses (MAD)
         amps = []
         for st in stops:
@@ -358,7 +361,7 @@ class DecayMixin:
             saved = self._write_capture(arr, meta, dict(stats, kind='decay'))
         return res, saved
 
-    def _report_decay(self, gcmd, meta, res, saved):
+    def _report_decay(self, gcmd, meta, res, saved, direction):
         plot = res.pop('plot', None)   # UI-only; keep saved stats schema-v1
         tau, snr, spread = res['tau'], res['snr'], res['spread']
         conf, slack = res['conf'], res['slack']
@@ -370,7 +373,8 @@ class DecayMixin:
             "  folded SNR=%.1f, group spread=+/-%.4f, slow-tail slack=%.2f"
             % (snr, spread, slack),
             "  tau = %.4f s  =>  pressure advance = %.4f  [%s confidence]"
-            % (tau, tau, conf)]
+            % (tau, tau, conf),
+            "  note: %s" % direction]
         if conf == "LOW":
             lines.append("  LOW confidence: raise PULSES/OFF or check for a "
                          "hanging blob / weak signal before trusting this value")

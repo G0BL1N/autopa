@@ -14,6 +14,7 @@
 #   sweep.py     - AUTOPA_SWEEP ("Sweep": K-sweep force-tracking estimator and
 #                  the recommended method; numpy port of the PrusaPATuner
 #                  algorithm; see sweep_analysis.py).
+#   polarity.py  - detects whether raw counts rise or fall during extrusion.
 #   profiles.py  - per-(material, temperature) PA profile store + commands.
 #
 # Each mixin owns its own commands and registers them from __init__ via a
@@ -44,7 +45,8 @@ SCHEMA_VERSION = 2
 # (_estimate_decay / _sweep_analyse), the plot/trace shape, or the decimation.
 # _handle_capture_detail recomputes from the (always-retained) samples whenever a
 # capture's stored detail version != this, so a stale cache is never served.
-DETAIL_VERSION = 1
+#   v2: force direction detected from the samples (polarity.py), not assumed.
+DETAIL_VERSION = 2
 
 # Fallback filament cross-section (mm^2) for the vol<->lin conversion when the
 # extruder can't be read; 1.75 mm is the common default. The live value comes
@@ -485,12 +487,13 @@ class AutoPA(CaptureMixin, DecayMixin, SweepMixin, ProfileMixin):
         # ~0.1-1s stall that can starve step generation ("Timer too close").
         # 'v' stamps the algorithm/format version so a later code change
         # invalidates this cache (see DETAIL_VERSION / _handle_capture_detail).
+        from . import polarity
         out = {'v': DETAIL_VERSION, 'trace': None, 'plot': None}
         if not len(arr):
             return out
         t0 = meta.get('t0')
         t_rel = arr[:, 0] - (float(t0) if t0 is not None else arr[0, 0])
-        force = -(arr[:, 2] - arr[:, 3])
+        force = polarity.push_force(arr, meta)
         dt, df = self._decimate_minmax(t_rel, force)
         out['trace'] = {'t': dt, 'force': df}
         try:

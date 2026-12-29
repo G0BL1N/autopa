@@ -20,7 +20,7 @@ The `kind` field records which command produced the capture:
 
 | key       | type            | contents |
 |-----------|-----------------|----------|
-| `samples` | float `(N, 4)`  | per-sample `[time_s, grams, counts, tare]`. Analysis uses raw `counts - tare`; grams are approximate. |
+| `samples` | float `(N, 4)`  | per-sample `[time_s, grams, counts, tare]`. Analysis uses raw `counts - tare`; grams are approximate. Counts are stored as the sensor reports them, so they may rise or fall during extrusion; the analysis detects which from the commanded timing. |
 | `meta`    | JSON string     | how the capture was produced (see schema below) |
 | `stats`   | JSON string     | the computed result (per `kind`: `tau`/`conf` for decay, `*_k_opt` for sweep) |
 

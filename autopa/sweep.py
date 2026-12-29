@@ -323,9 +323,9 @@ class SweepMixin:
         # Replay saved/captured samples through the ported analysis. Shared by
         # the live report and the capture_detail webhook so a saved sweep renders
         # in the UI with the exact same code that produced it.
-        from . import sweep_analysis as sa
+        from . import polarity, sweep_analysis as sa
         t_rel = arr[:, 0] - meta['t0']
-        force = -(arr[:, 2] - arr[:, 3])     # push -> larger; raw counts
+        force = polarity.push_force(arr, meta)   # push -> larger; raw counts
         slow_v, fast_v = self._sweep_lin(meta)
         return sa.analyse_sweep_segments(
             t_rel, force, meta['ks'], meta['windows'], meta['transitions'],
@@ -362,7 +362,10 @@ class SweepMixin:
         # Reactor-free: analyse + (optionally) write the capture. Runs on the
         # offload worker so the multi-second replay+savez never blocks the
         # reactor (see _run_off_reactor). Returns (analysis, saved-or-None).
+        from . import polarity
         res = self._sweep_analyse(arr, meta)
+        res.notes.append(polarity.describe(*polarity.detect_direction(arr,
+                                                                      meta)))
         saved = None
         if self.save_captures:
             result = {'k_opt': res.bd_k_opt, 'bd_k_opt': res.bd_k_opt,
